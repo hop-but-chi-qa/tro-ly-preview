@@ -21,8 +21,11 @@ function sums(rows) {
 }
 const fold = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').trim();
 function filterRows(rows,f) {
-  const q=fold(f.query).split(/\s+/).filter(Boolean), num=q.join('').replace(/[.,]/g,'');
-  return rows.filter(t=> (!f.from||t.date>=f.from)&&(!f.to||t.date<=f.to)&&(!f.kind||t.kind===f.kind)&&(!f.cat||String(t.cat??'')===f.cat)&&(!f.source||(f.source==='bank'?!!t.bk:!t.bk))&&(!q.length||String(f.query).trim()===t.date||q.every(w=>fold([t.note,t.cat,t.catLabel,t.card,t.vnd].join(' ')).includes(w))||(/^\d+$/.test(num)&&String(t.vnd)===num)))
+  const text=fold(f.query), q=text.split(/\s+/).filter(Boolean);
+  const amount=text.match(/^(\d+|\d{1,3}(?:[., ]\d{3})+)(k|tr)?(?:\s*(?:d|₫|vnd))?$/);
+  const exact=amount ? Number(amount[1].replace(/[., ]/g,''))*(amount[2]==='k'?1000:amount[2]==='tr'?1000000:1):null;
+  return rows.filter(t=> (!f.from||t.date>=f.from)&&(!f.to||t.date<=f.to)&&(!f.kind||t.kind===f.kind)&&(!f.cat||String(t.cat??'')===f.cat)&&(!f.source||(f.source==='bank'?!!t.bk:!t.bk))&&
+    (exact!==null ? t.vnd===exact : !q.length||text===t.date||q.every(w=>fold([t.note,t.cat,t.catLabel,t.card,t.vnd,t.bk?'Ngân hàng':'Ghi tay'].join(' ')).includes(w))))
     .slice().sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
 }
 function calculate(input, fundMode) {
@@ -40,10 +43,10 @@ function calculate(input, fundMode) {
     const b=L.rows.filter(t=>t.kind==='out'&&t.date>input.today&&t.date<=endDate).reduce((n,t)=>n+t.vnd,0);
     return cash(a+b)?a+b:null;
   }
-  const due=dueThrough(end), age=days(input.anchor,input.today);
-  let reason=invalid?'Dữ liệu cần kiểm tra':balance===null?'Chưa có mốc số dư hợp lệ':age>30?'Số dư đã quá 30 ngày; hãy đối chiếu lại':input.pending?'Còn giao dịch ngân hàng chờ duyệt':reserve>0&&!['inside','outside'].includes(fundMode)?'Chọn cách tính quỹ trước khi lập kế hoạch':due===null?'Tổng khoản dự kiến vượt giới hạn':null;
+  const due=input.duplicateSchedule?null:dueThrough(end), age=days(input.anchor,input.today);
+  let reason=input.duplicateSchedule?'Khoản định kỳ trùng mã. Kiểm tra lịch trước khi tính.':invalid?'Dữ liệu cần kiểm tra':balance===null?'Chưa có mốc số dư hợp lệ':age>30?'Số dư đã quá 30 ngày; hãy đối chiếu lại':input.pending?'Còn giao dịch ngân hàng chờ duyệt':reserve>0&&!['inside','outside'].includes(fundMode)?'Chọn cách tính quỹ trước khi lập kế hoạch':due===null?'Tổng khoản dự kiến vượt giới hạn':null;
   const net=reason?null:balance-excluded-due; if(!reason&&!cash(net))reason='Tổng kế hoạch vượt giới hạn an toàn'; const free=cash(net)?Math.max(0,net):null;
-  const forecast=[7,15,30].map(n=>{const d=date(input.today)?plus(input.today,n-1):null, cost=dueThrough(d), value=reason||cost===null?null:balance-excluded-cost;return {n,date:d,cost,value:cash(value)?value:null};});
+  const forecast=[7,15,30].map(n=>{const d=date(input.today)?plus(input.today,n-1):null, cost=input.duplicateSchedule?null:dueThrough(d), value=reason||cost===null?null:balance-excluded-cost;return {n,date:d,cost,value:cash(value)?value:null};});
   const bars=date(input.today)?Array.from({length:14},(_,i)=>{const d=plus(input.today,i-13),sum=sums(actual.filter(t=>t.date===d));return {date:d,out:sum?sum.out:null};}):[];
   return {month:L.invalid?null:month,reserve:fundInvalid?null:reserve,due,remaining,balance,reason,free,net:cash(net)?net:null,daily:free===null?null:Math.floor(free/remaining),forecast,bars,invalid:L.invalid,ledger:L.rows,age};
 }
@@ -92,7 +95,12 @@ function renderExplorer(){
   setText('#ux-filter-label',active.length?'Bộ lọc · '+active.join(' · '):'Bộ lọc');
   const rows=filterRows(m.rows,f), t=sums(rows), grouped=[];
   for(const x of rows.slice(0,limit)){const prior=grouped[grouped.length-1];if(!prior||prior.date!==x.date)grouped.push({date:x.date,rows:[x]});else prior.rows.push(x);}
-  setText('#os-count',`${rows.length} giao dịch${m.invalid?' · '+m.invalid+' mục cần kiểm tra':''}`);setText('#os-totals',t?`Thu ${money(t.income)} · Chi ${money(t.out)} · Ròng ${money(t.net)}`:'Tổng vượt giới hạn an toàn');
+  const future=rows.filter(x=>x.date>data.today);
+  const totals=(label,v)=>v?label+' · Thu '+money(v.income)+' · Chi '+money(v.out)+' · Ròng '+money(v.net):'Tổng vượt giới hạn an toàn';
+  setText('#os-count',`${rows.length} giao dịch${m.invalid?' · '+m.invalid+' mục cần kiểm tra':''}`);setText('#os-totals',[
+    rows.length>future.length || !rows.length ? totals('Đã ghi đến hôm nay',future.length?sums(rows.filter(x=>x.date<=data.today)):t):'',
+    future.length?totals('Đã lên lịch',sums(future)):''
+  ].filter(Boolean).join('\n'));
   stable('#os-list',grouped.map(g=>`<div class="os-date">${E(g.date)}</div>${g.rows.map(x=>`<button type="button" class="os-tx" data-edit="${E(x.id)}"><span class="os-dot ${x.kind==='in'?'os-positive':''}" aria-hidden="true">${x.kind==='in'?'↙':'↗'}</span><span class="os-tx-main"><b>${E(x.note||x.catLabel||'Giao dịch')}</b><small>${E([x.catLabel,x.card,x.bk?'Ngân hàng':'Ghi tay',x.date>data.today?'Ngày tương lai':''].filter(Boolean).join(' · '))}</small></span><strong class="${x.kind==='in'?'os-positive':''}">${x.kind==='in'?'+':'−'}${E(money(x.vnd))}</strong></button>`).join('')}`).join('')||'<p class="os-empty">Không có giao dịch phù hợp. Thử đổi bộ lọc hoặc ghi khoản mới.</p>');
   $('#os-more').hidden=rows.length<=limit;
   const options=[['','Tất cả nhóm'],...new Map(m.rows.map(x=>[String(x.cat??''),String(x.catLabel||x.cat||'Chưa rõ')])).entries()].filter((x,i)=>i===0||x[0]);

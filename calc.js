@@ -298,6 +298,20 @@
     if (tok.length === 4) return v % 500 === 0;        // 5000, 2500; không phải 1203
     return tok.length <= 8 || v % 1000 === 0;          // 35000, 231550
   }
+  const explicitDate = /(^|\s)(?:ngày\s+)?(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?(?=[\s,;]|$)(?!\s+(?:lít|kg|cái|hộp|phần|ổ|con|chai|ly|tô|gói|cân|ký)(?:\s|$))/i;
+  // Không để ngày sai rơi về hôm nay, kể cả khi câu có nhiều khoản.
+  function invalidMoneyDate(text, now) {
+    const raw = String(text).trim().replace(/[.,;!?]+$/, '');
+    for (const m of raw.matchAll(new RegExp(explicitDate.source, 'gi'))) {
+      if (!m[4] && m[0].includes('.') && !/ngày/i.test(m[0])) {
+        const pos = m.index + m[1].length;
+        if (tienNgoai(raw).some(x => x.at <= pos && pos < x.at + x.len) ||
+            /^\s*(?:k|tr|triệu|nghìn|ngàn|đ|vnd|₫)(?:\s|$)/i.test(raw.slice(m.index + m[0].length))) continue;
+      }
+      if (!moneyDate(m[0].trim(), now)) return m[0].trim();
+    }
+    return '';
+  }
   // ngày gõ kèm một khoản tiền: "hôm qua", "hôm kia", "20/12", "ngày 20/12" → 'YYYY-MM-DD' (không có → null)
   function moneyDate(s, now) {
     const base = new Date(now.getFullYear(), now.getMonth(), now.getDate()), p2 = n => String(n).padStart(2, '0');
@@ -314,7 +328,8 @@
     // "phở 50k t7", "thứ 7": lần gần nhất đã qua của thứ đó (hôm nay nếu trùng)
     const WD = [['chủ nhật|cn', 0], ['thứ hai|thứ 2|t2', 1], ['thứ ba|thứ 3|t3', 2], ['thứ tư|thứ 4|t4', 3], ['thứ năm|thứ 5|t5', 4], ['thứ sáu|thứ 6|t6', 5], ['thứ bảy|thứ 7|t7', 6]];
     for (const [names, dw] of WD) if ((m = s.match(new RegExp('(^|\\s)(?:' + names + ')(?=\\s|$)(?!\\s+(?:này|tới|sau|tuần (?:này|sau|tới))(?=\\s|$))', 'i')))) { base.setDate(base.getDate() - (base.getDay() - dw + 7) % 7); return { date: k(base), cut: m[0] }; }
-    if ((m = s.match(/(^|\s)(?:ngày\s+)?(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?(?=[\s,;]|$)(?!\s+(?:lít|kg|cái|hộp|phần|ổ|con|chai|ly|tô|gói|cân|ký)(?:\s|$))/i))) {
+    if ((m = s.match(explicitDate))) {
+      if (m[4] && m[4].length === 3) return null;
       const d = +m[2], mo = +m[3]; let y = m[4] ? +m[4] : base.getFullYear(); if (y < 100) y += 2000;
       let dt = new Date(y, mo - 1, d);
       if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
@@ -322,6 +337,7 @@
       if (!m[4] && daysBetween(base, dt) > 30) dt = new Date(y - 1, mo - 1, d);
       // cuối tháng 12 gõ "1/1", "5/1": là đầu năm tới, không phải gần một năm trước
       else if (!m[4] && dt < base) { const sau = new Date(y + 1, mo - 1, d); if (daysBetween(base, sau) <= 30) dt = sau; }
+      if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
       return { date: k(dt), cut: m[0] };
     }
     return null;
@@ -579,6 +595,6 @@
     const day = ds.flatMap(d => d.ph.map(x => ({ c: d.c, x }))).filter(o => hop(o.x) && o.x !== 'chuyen khoan').sort((a, b) => b.x.length - a.x.length)[0]; if (day) return day.c;
     const ngan = ds.filter(d => d.dau && hop(d.dau)); return ngan.length === 1 ? ngan[0].c : '';
   }
-  const Calc = { cardIn,  payer, moneyDate, quickEntry, buyFor, fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, dailyAllowance, daysBetween, looksLikeMoney, isPerson, fold, catOf, monthCompare, kyLuong, rong, noRong, dangCo };
+  const Calc = { cardIn,  payer, moneyDate, invalidMoneyDate, quickEntry, buyFor, fundPlan, annualNext, parseQuick, ics, parsePercent, round, floor, dec, parseAmount, fx, dailyAllowance, daysBetween, looksLikeMoney, isPerson, fold, catOf, monthCompare, kyLuong, rong, noRong, dangCo };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc; else g.Calc = Calc;
 })(this);

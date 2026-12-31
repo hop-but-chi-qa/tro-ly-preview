@@ -190,13 +190,20 @@
   const sig = r => [r.type === 'transfer' ? 't' : r.type, r.amt, r.cur, r.date, r.time, r.bank, r.tail, C.fold(r.note)].join('|');
   const cungMa = (a, b) => a.ref === b.ref || a.ref.endsWith(b.ref) || b.ref.endsWith(a.ref), cungTen = (a, b) => !a.note || !b.note || C.fold(a.note) === C.fold(b.note);
   // Cùng một giao dịch? gm: mã thư Gmail, gf: nơi gửi. Ngân hàng gửi mỗi giao dịch một thư, nên hai thư khác nhau là hai giao dịch, trừ khi cùng mã tham chiếu.
-  // Một bên là thư, bên kia là tin app hay bản dán: cùng ngân hàng, cùng chiều, cùng số tiền, cùng đúng phút là một, dù ghi nơi chi khác nhau.
+  // Một số biên lai hiện tên cổng thanh toán thay cho tên quán, như PAYOO-X 32 và Cà phê X.
+  function gatewayMatches(receipt, other) {
+    const m = /^payoo[- *]+(.+?)(?:\s+\d+)?$/i.exec(C.fold(receipt.note || ''));
+    return !!m && (' ' + C.fold(other.note || '')).endsWith(' ' + m[1]);
+  }
   function same(a, b) {
     if (a.gm && a.gm === b.gm) return true;
     if (a.amt !== b.amt || a.cur !== b.cur) return false; if (a.ref && b.ref) return cungMa(a, b); if (a.gm && b.gm) return false;
     if (a.time && sig(a) === sig(b)) return true;
     if (a.date !== b.date || a.type !== b.type || !a.bank || a.bank !== b.bank || a.tail && b.tail && a.tail !== b.tail) return false;
-    const motThu = !a.gm !== !b.gm; return a.time && b.time ? a.time === b.time && (motThu || cungTen(a, b)) : motThu;
+    // Thiếu giờ và không có mã đối chiếu thì chỉ đánh dấu có thể trùng ở close().
+    const motThu = !a.gm !== !b.gm;
+    if (!a.time || !b.time || a.time !== b.time) return false;
+    return cungTen(a, b) || (motThu && !!a.tail && a.tail === b.tail && (gatewayMatches(a, b) || gatewayMatches(b, a)));
   }
   // có thể trùng (thông báo app và email của cùng một lần quẹt): cùng tiền, cùng ngày, lệch giờ ít hoặc thiếu giờ
   const close = (a, b) => a.gm && b.gm && a.gf === b.gf ? sig(a) === sig(b) && !(a.ref && b.ref) : a.amt === b.amt && a.cur === b.cur && a.date === b.date && a.type === b.type && !(a.ref && b.ref && a.ref !== b.ref && a.bank === b.bank && !a.man === !b.man) && !(a.tail && b.tail && a.tail !== b.tail) && (mins(a.time) === null || mins(b.time) === null || Math.abs(mins(a.time) - mins(b.time)) <= 5);

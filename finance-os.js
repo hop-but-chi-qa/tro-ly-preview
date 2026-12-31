@@ -64,12 +64,18 @@ function showPlan(){
   if(!data)return;const m=calculate(data,fundMode), p=m.month;
   setText('#os-balance',money(m.balance));setText('#os-anchor',m.balance===null?'Nhập mốc số dư để bắt đầu':`Mốc ${short(data.anchor)} · số dư theo sổ, chưa đối chiếu ngân hàng`);
   setText('#os-in',money(p?p.income:null));setText('#os-out',money(p?p.out:null));
-  setText('#os-free',money(m.free));setText('#os-daily',m.daily===null?'—':money(m.daily)+'/ngày');
-  setText('#os-period',`Đến ${short(data.periodEnd)} · ${Number.isInteger(m.remaining)?m.remaining:'—'} ngày`);
+  setText('#os-free',m.reason?'—':m.net<0?'Thiếu '+money(-m.net):money(m.free));
+  setText('#os-daily',m.reason||m.net<0||m.daily===null?'':'≈ '+money(m.daily)+'/ngày');
+  setText('#ux-bank',data.pending?'Ngân hàng · Chờ duyệt':'Ngân hàng · Nhập thông báo');
+  const count=$('#os-bank-count');if(count) count.hidden=!data.pending;
+  for(const [id,n] of [['os-task-count',data.tasks],['os-obligation-count',data.commitments.filter(c=>c.date<=plus(data.today,6)).length]]){
+    const row=$('#'+id)?.parentElement;if(row)row.hidden=!n;
+  }
+  setText('#os-period',`Ước còn đến ${short(data.periodEnd)} · ${Number.isInteger(m.remaining)?m.remaining:'—'} ngày`);
   setText('#os-reserve',money(m.reserve));setText('#os-due',money(m.due));
   setText('#os-plan-note',m.reason|| (m.net<0?`Thiếu ${money(-m.net)} so với các khoản đã biết.`:'Ước tính sau khi trừ khoản đã biết, không phải hạn mức đảm bảo.'));
   const fm=$('#os-fund-mode');if(fm){fm.hidden=m.reserve===0||m.reserve===null;fm.value=fundMode;}
-  setText('#os-balance-action',m.balance===null?'Nhập số dư':'Đối chiếu số dư');
+  setText('#os-balance-action',m.balance===null?'Nhập mốc':'Cập nhật mốc');
   stable('#os-forecast',m.forecast.map(x=>`<div><small>${x.n} ngày · ${E(short(x.date))}</small><b>${E(money(x.value))}</b><small>Khoản đã biết ${E(money(x.cost))}</small></div>`).join(''));
   const max=Math.max(1,...m.bars.map(x=>x.out||0));stable('#os-chart',(m.invalid?[]:m.bars).map(x=>`<i title="${E(short(x.date)+' · '+money(x.out))}" style="--bar:${Math.max(3,(x.out||0)/max*100)}%"></i>`).join(''));
   setText('#os-chart-label',m.invalid?'Có dữ liệu không hợp lệ; chưa tổng hợp':m.bars.length?`${short(m.bars[0].date)} – ${short(data.today)} · ${money(sums(m.ledger.filter(t=>t.date>=m.bars[0].date&&t.date<=data.today))?.out)}`:'Chưa có dữ liệu');
@@ -82,6 +88,8 @@ function showPlan(){
 function renderExplorer(){
   if(!data)return;const m=ledger(data.tx), f={...filters};
   if(f.period==='month'){f.from=data.today.slice(0,7)+'-01';f.to=data.today;}else if(f.period==='cycle'){f.from=data.periodStart;f.to=data.today;}else if(f.period==='today'){f.from=f.to=data.today;}else if(f.period==='future'){f.from=plus(data.today,1);} 
+  const active=['#os-period-filter','#os-kind','#os-cat','#os-source'].map(id=>$(id)).filter(el=>el?.selectedIndex>0).map(el=>el.selectedOptions[0].textContent);
+  setText('#ux-filter-label',active.length?'Bộ lọc · '+active.join(' · '):'Bộ lọc');
   const rows=filterRows(m.rows,f), t=sums(rows), grouped=[];
   for(const x of rows.slice(0,limit)){const prior=grouped[grouped.length-1];if(!prior||prior.date!==x.date)grouped.push({date:x.date,rows:[x]});else prior.rows.push(x);}
   setText('#os-count',`${rows.length} giao dịch${m.invalid?' · '+m.invalid+' mục cần kiểm tra':''}`);setText('#os-totals',t?`Thu ${money(t.income)} · Chi ${money(t.out)} · Ròng ${money(t.net)}`:'Tổng vượt giới hạn an toàn');
@@ -94,7 +102,7 @@ function render(v,d){
   if(data&&(data.anchorIdentity!==d.anchorIdentity||data.anchor!==d.anchor))fundMode='';
   data=d;
   if(v==='hom'||v==='tien')showPlan();
-  if(v==='thang')renderExplorer();
+  if(v==='thang'){showPlan();renderExplorer();}
 }
 function mount(){
   const fm=$('#os-fund-mode');if(fm)fm.addEventListener('change',()=>{fundMode=fm.value;showPlan();});

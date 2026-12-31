@@ -361,6 +361,11 @@ function rHome() {
   } // cột chỉ mọc lại khi số liệu đổi
   ve('#chips', S.cfg.presets.map((p, i) => `<button type="button" class="tile c${i % 6}" data-pre="${i}" aria-label="${esc(p.t)} ${esc(money(p.amt))}">${presetArt(p.cat, p.t)}<b>${esc(p.t)}</b><small>${p.amt.toLocaleString('vi-VN')}</small></button>`).join('')
     + (S.cfg.presets.length % 4 === 0 ? '' : '<button type="button" class="tile" data-add aria-label="Khoản khác">' + Tranh('cong') + '<b>Khác</b><small>tự nhập</small></button>'));
+  const prices = $('#price-options');
+  if (prices) {
+    prices.hidden = !S.cfg.presets.length;
+    ve('#price-list', S.cfg.presets.map((p, i) => `<button type="button" data-price="${i}"><span>${esc(p.t)}</span><b>${esc(money(p.amt))}</b></button>`).join(''));
+  }
 
   // vừa ghi gì hôm nay: thấy ngay và chạm để sửa, không phải sang tab Tháng
   const nay = day.slice().sort((a, b) => b.id - a.id); $('#vua-wrap').hidden = !nay.length;
@@ -944,6 +949,7 @@ function hoiHai(cau, hoi) {
 function quickHint() {
   const el = $('#lm-quick-hint'); if (!el) return;
   const text = $('#quickin').value.trim();
+  const submit = $('#ux-submit'); if (submit) submit.textContent = text ? 'Ghi' : 'Chi tiết';
   if (!text) { el.textContent = ''; delete el.dataset.kind; return; }
   try {
     const e = C.quickEntry(text, new Date(), S.cfg.presets, { people: S.debts.map(d => d.who), funds: S.funds.map(f => f.name) });
@@ -1090,15 +1096,16 @@ function exportIcs(e) {
 }
 
 /* ---------- ghi chi nhanh ---------- */
-let TAP = null;
+let TAP = null, lastPresetTap = null;
 function quickSpend(p, amt) {
   const tx = { id: uid(), kind: 'out', date: TODAY, cat: p.cat, card: curCard(), note: p.t, amt, cur: 'VND', rate: 1, base: amt, fee: 0, vnd: amt };
   S.tx.push(tx); const dk = ganKy(tx), du = datDu(tx, dk); persist(); render();
   toast('Đã ghi ' + p.t + ' ' + money(amt) + dk + chuDu(du), du ? 9000 : 5000, 'Hoàn tác', () => { xoaMa('tx', tx.id); persist(); render(); toast('Đã hoàn tác'); }, ...nutDoi(du, tx));
+  return tx.id;
 }
 function presetForm(p) {
   const read = () => num($('#fm-body [data-f=amt]').value), c = p, i = S.cfg.presets.indexOf(p), dung = x => x && x.t === c.t && x.cat === c.cat; // ô nhanh không có mã: tìm theo chỗ và tên
-  moForm(() => dung(S.cfg.presets[i]) ? S.cfg.presets[i] : S.cfg.presets.find(dung), p => ({ title: p.t, saveLabel: 'OK', info: 'Giá mặc định ' + money(p.amt) + ' · ' + catName(p.cat) + ' · ' + curCard(),
+  moForm(() => dung(S.cfg.presets[i]) ? S.cfg.presets[i] : S.cfg.presets.find(dung), p => ({ title: p.t, saveLabel: 'Ghi khoản này', info: 'Giá mặc định ' + money(p.amt) + ' · ' + catName(p.cat) + ' · ' + curCard(),
     fields: [{ id: 'amt', label: 'Số tiền lần này', type: 'amount', value: p.amt.toLocaleString('vi-VN') }],
     save: v => { if (!(v.amt > 0)) { toast('Nhập số tiền'); return false; } quickSpend(p, v.amt); return true; },
     extras: [{ label: 'Ghi và đặt làm giá mặc định', fn: () => { const a = read(); if (!(a > 0)) { toast('Nhập số tiền'); return 'keep'; } p.amt = a; quickSpend(p, a); return true; } }] }));
@@ -1364,11 +1371,25 @@ document.addEventListener('click', async e => {
   if (ds.osDemo !== undefined) return osLoadDemo();
   if (ds.osEntry === 'in' || ds.osEntry === 'out') return openSheet(null,TODAY,{kind:ds.osEntry});
   if (ds.add !== undefined) { const v = view(); if (v === 'viec') { $('#taskin').focus(); return; } return openSheet(null, v === 'thang' ? SEL : TODAY); }
-  if (ds.pre) { // chạm 1 lần: ghi ngay theo giá mặc định · chạm 2 lần: sửa giá rồi bấm OK
+  if (ds.price !== undefined) {
+    const i = +ds.price, p = S.cfg.presets[i]; if (!p) return;
+    if (TAP) {
+      clearTimeout(TAP.t);
+      if (TAP.i === i) TAP = null;
+      else TAP.ghi();
+    }
+    $('#price-options').open = false;
+    return presetForm(p);
+  }
+  if (ds.pre) { // Một chạm ghi giá mặc định, hai chạm trong lúc chờ mở bảng giá.
     const i = +ds.pre, p = S.cfg.presets[i]; if (!p) return;
     if (TAP && TAP.i === i) { clearTimeout(TAP.t); TAP = null; return presetForm(p); }
     if (TAP) { clearTimeout(TAP.t); TAP.ghi(); } // đang chờ ô khác: ghi ngay ô đó, không được bỏ mất
-    const ghi = () => { TAP = null; quickSpend(p, p.amt); const o = $(`#chips [data-pre="${i}"]`); if (o) { o.classList.add('vua'); setTimeout(() => o.classList.remove('vua'), 280); } };
+    // Chạm thứ hai đến sau lúc ghi: giữ nguyên thông báo và nút Hoàn tác.
+    const at = performance.now();
+    if (lastPresetTap && lastPresetTap.i === i && at - lastPresetTap.at <= 500 &&
+        S.tx.some(x => x.id === lastPresetTap.id)) return;
+    const ghi = () => { TAP = null; lastPresetTap = { i, at, id: quickSpend(p, p.amt) }; const o = $(`#chips [data-pre="${i}"]`); if (o) { o.classList.add('vua'); setTimeout(() => o.classList.remove('vua'), 280); } };
     TAP = { i, ghi, t: setTimeout(ghi, 300) };
     return;
   }

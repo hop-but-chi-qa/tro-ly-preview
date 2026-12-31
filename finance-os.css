@@ -87,3 +87,36 @@
  #chips .tile{transition:transform .15s ease-out}
  #chips .tile:active{transform:scale(.96)}
 }
+
+/* Spending-first Home */
+.os-hero{grid-template-columns:minmax(0,1fr);gap:5px}
+.os-hero>small:first-child{grid-column:1/-1;font-size:16px}
+.os-hero #os-free{font:700 clamp(28px,9vw,40px)/1.17 var(--g-font,system-ui);letter-spacing:-.8px;overflow-wrap:anywhere;max-width:100%;flex:none}
+.os-hero #os-daily{color:#fff;font-size:17px}
+.os-hero #os-daily:empty{display:none}
+.os-hero p,.os-hero summary{color:#edf8ed;font-size:14px;line-height:1.4;margin:0}
+.os-hero #os-fund-mode{width:100%;min-height:44px;font-size:16px;background:var(--card);color:var(--ink);border-radius:12px}
+.os-hero #os-data-warning{background:#fff0d8;color:#662f13!important;padding:9px;border-radius:10px}
+.ux-balance{border-top:1px solid #ffffff42;padding-top:9px;margin-top:6px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ux-balance>div{min-width:0}
+.ux-balance #os-balance{font-size:21px;font-weight:700;letter-spacing:0}
+.ux-calc summary,#ux-filter summary,#price-options summary{min-height:44px;line-height:1.45;padding:11px 0;font-weight:700;cursor:pointer}
+.os-hero .ux-calc .os-forecast>div{background:#ffffff16;color:white}
+.os-hero .ux-calc small,.os-hero .ux-calc b{color:white}
+.os-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.os-actions button{display:flex;justify-content:center;align-items:center;min-height:48px;font-size:16px;font-weight:700;border-radius:18px;background:var(--os-wash);color:var(--os-wash-text)}
+.os-actions [data-bank]{grid-column:1/-1;justify-content:space-between;background:var(--card);color:var(--ink);padding:9px 14px;font-size:15px}
+.os-actions [data-bank]::after{content:'›';margin-left:5px}
+#ux-bank{margin-right:auto}
+#os-bank-count{background:#ffe1bf;color:#6b3414;padding:3px 10px;border-radius:20px}
+.os-actions [data-os-entry=out]{background:#19563f;color:white}
+.ux-quick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.ux-quick h2{font-size:20px;margin:0}
+#price-options[open]{width:100%}
+#price-list button{display:flex;width:100%;min-height:46px;justify-content:space-between;gap:8px;border:0;background:var(--card);color:var(--ink);font:inherit;padding:12px;border-bottom:1px solid var(--sep);overflow-wrap:anywhere}
+.ux-tip{font-size:13px;color:var(--ink2);text-align:center}
+#os-search{width:100%;min-height:44px;font-size:16px}
+#ux-filter .os-filters label:first-child{grid-column:auto}
+#ux-filter-label{overflow-wrap:anywhere}
+.os-cta[hidden],#os-bank-count[hidden],#os-fund-mode[hidden]{display:none!important}
+#quickf #ux-submit{width:auto;padding:0 14px;font:700 14px var(--g-font,system-ui);border-radius:24px}

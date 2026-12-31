@@ -59,6 +59,8 @@ let data=null, fundMode='', limit=30, filters={period:'all',query:'',kind:'',cat
 function setText(sel,t){const el=$(sel);if(el)el.textContent=t;}
 function stable(sel,html){const e=$(sel);if(e&&e._osHTML!==html){e._osHTML=html;e.innerHTML=html;}}
 function showPlan(){
+  const cat = $('#desk-cat'), hour = new Date().getHours();
+  cat?.setAttribute?.('data-pose',hour < 6 || hour >= 18 ? 'night' : hour < 12 ? 'morning' : 'day');
   if(!data)return;const m=calculate(data,fundMode), p=m.month;
   setText('#os-balance',money(m.balance));setText('#os-anchor',m.balance===null?'Nhập mốc số dư để bắt đầu':`Mốc ${short(data.anchor)} · số dư theo sổ, chưa đối chiếu ngân hàng`);
   setText('#os-in',money(p?p.income:null));setText('#os-out',money(p?p.out:null));

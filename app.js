@@ -57,7 +57,36 @@ const kd = v => so(Math.round(v / 1000), 0); // ô lịch: nghìn đồng
 // tranh sticker theo nhóm chi; tên khoản được xét trước (so theo từ trọn vẹn, "xăng" không phải "ăn")
 const TR = { an: 'com', mua: 'gio', sieuthi: 'gio', nha: 'nha', hd: 'hoadon', ai: 'robot', dl: 'maybay', dc: 'xe', cn: 'xu', khac: 'xu' };
 const TR_TEN = [[/(^|\s)(xăng|dầu)(\s|$)/i, 'xang'], [/(^|\s)(cà phê|cafe|coffee|trà|trà sữa|nước)(\s|$)/i, 'ly'], [/(^|\s)(gửi xe|grab|xe|taxi|vé xe)(\s|$)/i, 'xe'], [/(^|\s)(cơm|bún|phở|mì|cháo|bánh|ăn)(\s|$)/i, 'com'], [/(^|\s)(điện|net|internet|wifi)(\s|$)/i, 'hoadon']];
-const icon = (cat, name) => Tranh((TR_TEN.find(([r]) => r.test(name || '')) || [, TR[cat] || 'xu'])[1]);
+const iconKey = (cat, name) => (TR_TEN.find(([r]) => r.test(name || '')) || [, TR[cat] || 'xu'])[1];
+const icon = (cat,name) => Tranh(iconKey(cat,name));
+// Static artwork only. Reuse existing category resolution for customised presets.
+const doodles = {
+ ly: `<path d="M27 17C9 7 24 1 28 9C37 -2 44 12 27 17Z" fill="#ff8967"/>
+ <g transform="rotate(-9 30 37)"><path d="M44 29C63 22 61 47 43 43" fill="#fffdf2"/>
+ <path fill="#fffdf2" d="M12 26Q13 55 30 55Q46 56 46 26Z"/>
+ <ellipse cx="29" cy="26" rx="17" ry="4.5" fill="#935534"/></g><path d="M46 15l3 -6m2 11 6 -3"/>`,
+ com: `<path fill="#fffdf2" d="M12 32Q16 10 35 21Q49 21 52 33Z"/>
+ <path d="M20 26l1 -1m7 1h1m9 1h1M37 17L54 4M39 20L59 10"/>
+ <path fill="#fffdf2" d="M30 12q-1 -6 5 -4q5 -5 7 2q7 3 0 7q-7 5 -8 -1q-7 1 -4 -4Z"/>
+ <path fill="#ff895d" d="M6 32Q32 34 58 32Q55 48 40 52V56H24V52Q9 48 6 32Z"/>
+ <path stroke="#fffaf1" d="M14 39q18 2 36 0"/><path d="M9 18l-5 -2m12 -3 -3 -6"/>`,
+ xe: `<path d="M2 37h7m-4 7h5"/>
+ <path fill="#fc7047" d="M12 42Q11 26 25 26Q37 26 38 38H44L48 27L52 42Z"/>
+ <path d="M52 42L45 15H37M19 25h12" stroke-width="4"/>
+ <g fill="#fffdf2"><circle cx="21" cy="43" r="8.5"/><circle cx="52" cy="43" r="8.5"/></g>
+ <path d="M21 43h1m30 0h1" stroke-width="5"/>`,
+ xang: `<path d="M36 30C56 29 64 48 53 48S49 24 58 27Q64 31 55 35L45 38V47"/>
+ <path fill="#ff895d" d="M10 55V17Q10 10 17 10H31Q37 10 37 17V55Z"/>
+ <rect x="16" y="17" width="15" height="10" rx="2" fill="#fffdf2"/>
+ <path fill="#ffce52" d="M24 33Q12 48 24 48Q35 48 24 33ZM50 5Q52 13 58 14Q51 16 50 22Q48 15 42 14Q49 12 50 5Z"/>
+ <path d="M6 55H41"/>`
+};
+function presetArt(cat,name) {
+  const key = iconKey(cat,name);
+  if (!Object.hasOwn(doodles,key)) return Tranh(key);
+  return `<svg class="doodle" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="#17251f" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="32" cy="56" rx="19" ry="3" fill="#24332a" opacity=".15" stroke="none"/>${doodles[key]}</svg>`;
+}
+
 const isIn = t => t.kind === 'in';
 
 /* ---------- lưu trữ ---------- */
@@ -330,7 +359,7 @@ function rHome() {
     <div class="thg"><span>Tháng ${NOW.getMonth() + 1}: chi <b>${money(sumOut(mon))}</b></span><span>Tiền vào tháng này <b class="green">${sgn(sumIn(mon), true)}</b></span><span class="lm-balance">${S.moc ? `đang có ${soCo(dangCo().co)}` : 'Chưa nhập số dư · xem tab Tiền'}</span></div></div>`)) {
     lanSo($('#spend .big'), 'ngay'); const b = $('#spend .b14'), k = b ? b.innerHTML : ''; if (b && k !== cotCu) b.classList.add('moc'); cotCu = k;
   } // cột chỉ mọc lại khi số liệu đổi
-  ve('#chips', S.cfg.presets.map((p, i) => `<button type="button" class="tile c${i % 6}" data-pre="${i}" aria-label="${esc(p.t)} ${esc(money(p.amt))}">${icon(p.cat, p.t)}<b>${esc(p.t)}</b><small>${p.amt.toLocaleString('vi-VN')}</small></button>`).join('')
+  ve('#chips', S.cfg.presets.map((p, i) => `<button type="button" class="tile c${i % 6}" data-pre="${i}" aria-label="${esc(p.t)} ${esc(money(p.amt))}">${presetArt(p.cat, p.t)}<b>${esc(p.t)}</b><small>${p.amt.toLocaleString('vi-VN')}</small></button>`).join('')
     + (S.cfg.presets.length % 4 === 0 ? '' : '<button type="button" class="tile" data-add aria-label="Khoản khác">' + Tranh('cong') + '<b>Khác</b><small>tự nhập</small></button>'));
 
   // vừa ghi gì hôm nay: thấy ngay và chạm để sửa, không phải sang tab Tháng

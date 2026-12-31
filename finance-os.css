@@ -71,3 +71,19 @@
 }
 :root[data-gd-contrast=cao] #tabs .ind{background:var(--lm-hero)}
 :root[data-gd-contrast=cao] #tabs button[aria-current]{color:var(--lm-on-hero)}
+
+/* Keep all available width for the amount before showing the illustration. */
+.os-hero:before{display:none}
+.balance-line{display:flex;align-items:center}
+.balance-line #os-balance{flex:none;max-width:100%}
+.cat-space{flex:1;min-width:0;container-type:inline-size;pointer-events:none}
+#desk-cat,#desk-cat g{display:none}
+@container (min-width:68px){#desk-cat{display:block;width:min(86px,90%);margin-left:auto}}
+#desk-cat[data-pose=morning] .morning,#desk-cat[data-pose=day] .cat-day,#desk-cat[data-pose=night] .night{display:inline}
+#chips .tile .doodle{width:clamp(33px,9.5vw,42px);height:auto;aspect-ratio:1;flex:none;pointer-events:none}
+#chips .tile b{font-weight:700}
+#chips .tile small{font-weight:400}
+@media(prefers-reduced-motion:no-preference){
+ #chips .tile{transition:transform .15s ease-out}
+ #chips .tile:active{transform:scale(.96)}
+}
